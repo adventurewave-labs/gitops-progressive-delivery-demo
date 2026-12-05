@@ -16,13 +16,6 @@ const nextConfig = {
   // Allow the sandbox preview host to talk to the Next.js dev server without
   // a cross-origin warning. (Production / Docker builds are unaffected.)
   allowedDevOrigins: ["*.space-z.ai", "*.vercel.app"],
-  // /showcase used to be an app route that redirected to
-  // process.env.URL ?? "http://localhost:3000", so every deployed visitor was
-  // sent to their own machine. Rewrite to the static file instead.
-  async rewrites() {
-    return [{ source: "/showcase", destination: "/showcase/index.html" }];
-  },
-
   // The dashboard at / needs a live k3s cluster on the same host — the
   // Codespace flow (setup.sh -> dev-real.sh) serves it from localhost:3000
   // against a real cluster, and that path must keep showing the live
@@ -39,10 +32,12 @@ const nextConfig = {
   // a `redirect` sends the browser a real 307 instead, so it doesn't
   // collide with that route being matched first.
   async redirects() {
-    if (process.env.VERCEL !== "1") return [];
-    return [
-      { source: "/", destination: "/showcase/index.html", permanent: false },
-    ];
+    const showcase = { destination: "/showcase/index.html", permanent: false };
+    // Redirect the alias so relative recording, style and verification URLs
+    // resolve from the same directory on Vercel and GitHub Pages.
+    const redirects = [{ source: "/showcase", ...showcase }];
+    if (process.env.VERCEL === "1") redirects.unshift({ source: "/", ...showcase });
+    return redirects;
   },
 };
 

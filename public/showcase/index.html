@@ -7,420 +7,15 @@
 <meta name="description" content="A recorded run of an end-to-end Argo CD + Argo Rollouts + Prometheus pipeline on a real k3s cluster. A broken canary breaches its SLO, Argo Rollouts aborts and rolls back, and GLM-4.5 writes the root-cause analysis from live cluster findings." />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
-<style>
-  *, *::before, *::after { box-sizing: border-box; }
-  :root {
-    --bg: #09090b;
-    --card: #18181b;
-    --card-2: #1f1f23;
-    --border: #27272a;
-    --fg: #fafafa;
-    --muted: #a1a1aa;
-    --dim: #71717a;
-    --emerald: #10b981;
-    --emerald-d: #047857;
-    --blue: #3b82f6;
-    --amber: #f59e0b;
-    --red: #ef4444;
-    --purple: #a855f7;
-    --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
-  }
-  html { scroll-behavior: smooth; }
-  body {
-    margin: 0;
-    background:
-      radial-gradient(ellipse 80% 50% at 50% 0%, rgba(59,130,246,0.08), transparent 70%),
-      linear-gradient(rgba(63,63,70,0.15) 1px, transparent 1px) 0 0 / 32px 32px,
-      linear-gradient(90deg, rgba(63,63,70,0.15) 1px, transparent 1px) 0 0 / 32px 32px,
-      var(--bg);
-    background-attachment: fixed;
-    color: var(--fg);
-    font-family: var(--mono);
-    font-size: 14px;
-    line-height: 1.6;
-    min-height: 100vh;
-  }
-  a { color: var(--blue); text-decoration: none; }
-  a:hover { text-decoration: underline; }
-  .container { max-width: 1200px; margin: 0 auto; padding: 0 24px; }
-
-  /* Top nav */
-  nav.top {
-    position: sticky; top: 0; z-index: 50;
-    background: rgba(9,9,11,0.85);
-    backdrop-filter: blur(12px);
-    border-bottom: 1px solid var(--border);
-  }
-  nav.top .row {
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 12px 24px;
-    max-width: 1200px; margin: 0 auto;
-  }
-  nav.top .brand {
-    display: flex; align-items: center; gap: 10px;
-    font-weight: 600; letter-spacing: -0.01em;
-  }
-  nav.top .brand .dot {
-    width: 10px; height: 10px; border-radius: 50%;
-    background: var(--emerald);
-    box-shadow: 0 0 12px var(--emerald);
-    animation: pulse 2s ease-in-out infinite;
-  }
-  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.5; } }
-  nav.top .links { display: flex; gap: 22px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); }
-  nav.top .links a { color: var(--muted); }
-  nav.top .links a:hover { color: var(--fg); text-decoration: none; }
-  nav.top .links .cta {
-    border: 1px solid var(--emerald);
-    color: var(--emerald);
-    padding: 6px 12px;
-    border-radius: 4px;
-    background: rgba(16,185,129,0.08);
-  }
-
-  /* Hero */
-  .hero { padding: 80px 0 60px; text-align: center; }
-  .hero .tag {
-    display: inline-block;
-    padding: 4px 12px;
-    border: 1px solid var(--border);
-    border-radius: 4px;
-    background: var(--card);
-    color: var(--emerald);
-    font-size: 11px;
-    letter-spacing: 0.2em;
-    text-transform: uppercase;
-    margin-bottom: 24px;
-  }
-  .hero h1 {
-    font-size: clamp(36px, 6vw, 64px);
-    line-height: 1.05;
-    letter-spacing: -0.03em;
-    margin: 0 0 20px;
-    font-weight: 700;
-  }
-  .hero h1 .accent { color: var(--emerald); }
-  .hero p.lead {
-    font-size: 16px;
-    color: var(--muted);
-    max-width: 720px;
-    margin: 0 auto 28px;
-    line-height: 1.7;
-  }
-  .hero .badges {
-    display: flex; gap: 8px; justify-content: center; flex-wrap: wrap;
-    margin-bottom: 32px;
-  }
-  .hero .badges img { height: 22px; }
-  .hero .cta-row {
-    display: flex; gap: 12px; justify-content: center; flex-wrap: wrap;
-  }
-  .hero .cta-row a {
-    display: inline-flex; align-items: center; gap: 8px;
-    padding: 12px 22px;
-    border-radius: 6px;
-    font-size: 13px;
-    font-weight: 600;
-    transition: transform 0.15s ease, box-shadow 0.15s ease;
-  }
-  .hero .cta-row a:hover { transform: translateY(-1px); text-decoration: none; }
-  .hero .cta-row .primary {
-    background: var(--emerald);
-    color: #04231a;
-    box-shadow: 0 8px 24px -8px rgba(16,185,129,0.6);
-  }
-  .hero .cta-row .secondary {
-    border: 1px solid var(--border);
-    background: var(--card);
-    color: var(--fg);
-  }
-
-  /* Stats strip */
-  .stats {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 1px;
-    background: var(--border);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    overflow: hidden;
-    margin: 60px 0;
-  }
-  .stats .stat {
-    background: var(--card);
-    padding: 24px;
-    text-align: center;
-  }
-  .stats .stat .num {
-    font-size: 32px;
-    font-weight: 700;
-    color: var(--emerald);
-    letter-spacing: -0.02em;
-  }
-  .stats .stat .lbl {
-    font-size: 11px;
-    color: var(--muted);
-    text-transform: uppercase;
-    letter-spacing: 0.15em;
-    margin-top: 4px;
-  }
-
-  /* Section */
-  section { padding: 60px 0; border-top: 1px solid var(--border); }
-  section h2 {
-    font-size: 28px;
-    letter-spacing: -0.02em;
-    margin: 0 0 8px;
-    font-weight: 600;
-  }
-  section h2 .num {
-    display: inline-block;
-    color: var(--dim);
-    font-size: 14px;
-    margin-right: 12px;
-    font-variant-numeric: tabular-nums;
-  }
-  section .subtitle {
-    color: var(--muted);
-    margin: 0 0 32px;
-    font-size: 14px;
-  }
-
-  /* Demo cards */
-  .demo {
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 24px;
-    margin-bottom: 24px;
-  }
-  .demo .head {
-    display: flex; align-items: baseline; justify-content: space-between;
-    gap: 12px; margin-bottom: 12px;
-  }
-  .demo .head .title {
-    font-weight: 600; font-size: 13px; letter-spacing: -0.01em;
-  }
-  .demo .head .tag {
-    font-size: 10px; text-transform: uppercase; letter-spacing: 0.15em;
-    padding: 3px 8px; border-radius: 3px;
-    background: var(--card-2); border: 1px solid var(--border);
-    color: var(--muted);
-  }
-  .demo .head .tag.live { color: var(--emerald); border-color: rgba(16,185,129,0.4); background: rgba(16,185,129,0.1); }
-  .demo .head .tag.llm { color: var(--purple); border-color: rgba(168,85,247,0.4); background: rgba(168,85,247,0.1); }
-  .demo .caption {
-    color: var(--muted); font-size: 13px; margin-top: 12px; line-height: 1.6;
-  }
-  .demo img.gif {
-    width: 100%; height: auto; border-radius: 6px;
-    border: 1px solid var(--border);
-    display: block;
-  }
-
-  /* Code block / terminal */
-  pre.code, .term {
-    background: #050507;
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    padding: 16px;
-    font-size: 12px;
-    line-height: 1.6;
-    overflow-x: auto;
-    color: #d4d4d8;
-    font-family: var(--mono);
-  }
-  pre.code .k { color: #c084fc; }      /* key */
-  pre.code .s { color: #86efac; }      /* string */
-  pre.code .n { color: #fbbf24; }      /* number */
-  pre.code .c { color: #71717a; }      /* comment */
-  pre.code .err { color: #fca5a5; }    /* error text */
-  .term .prompt { color: var(--emerald); }
-  .term .cmd { color: var(--blue); }
-  .term .ok { color: var(--emerald); }
-  .term .err { color: var(--red); }
-  .term .warn { color: var(--amber); }
-  .term .dim { color: var(--dim); }
-  .term .head {
-    display: flex; align-items: center; gap: 6px;
-    padding: 8px 12px;
-    border-bottom: 1px solid var(--border);
-    background: var(--card-2);
-    margin: -16px -16px 12px;
-    border-radius: 6px 6px 0 0;
-    font-size: 11px; color: var(--dim);
-    text-transform: uppercase; letter-spacing: 0.1em;
-  }
-  .term .head .dots { display: flex; gap: 4px; }
-  .term .head .dots span { width: 9px; height: 9px; border-radius: 50%; }
-  .term .head .dots .r { background: #ff5f57; }
-  .term .head .dots .y { background: #febc2e; }
-  .term .head .dots .g { background: #28c840; }
-
-  /* RCA / Slack card */
-  .rca-card {
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-left: 4px solid var(--red);
-    border-radius: 6px;
-    padding: 20px;
-  }
-  .rca-card .header {
-    display: flex; align-items: center; gap: 10px;
-    padding-bottom: 12px;
-    border-bottom: 1px solid var(--border);
-    margin-bottom: 14px;
-    font-size: 12px;
-  }
-  .rca-card .header .channel {
-    background: var(--card-2);
-    border: 1px solid var(--border);
-    padding: 3px 10px;
-    border-radius: 3px;
-    color: var(--muted);
-  }
-  .rca-card .header .ts { color: var(--dim); margin-left: auto; }
-  .rca-card .header .app {
-    color: var(--blue);
-    font-weight: 600;
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
-  }
-  .rca-card h4 {
-    margin: 14px 0 6px;
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--red);
-  }
-  .rca-card h4.fix { color: var(--amber); }
-  .rca-card h4.diag { color: var(--purple); }
-  .rca-card p, .rca-card li {
-    font-size: 13px; color: #d4d4d8; line-height: 1.65;
-    margin: 4px 0;
-  }
-  .rca-card ol, .rca-card ul { padding-left: 20px; margin: 6px 0; }
-  .rca-card code {
-    background: #050507;
-    border: 1px solid var(--border);
-    padding: 1px 6px;
-    border-radius: 3px;
-    font-size: 12px;
-    color: #86efac;
-  }
-
-  /* Component cards grid */
-  .components {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-    gap: 16px;
-  }
-  .component {
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 20px;
-  }
-  .component .ic {
-    width: 36px; height: 36px;
-    border-radius: 8px;
-    display: flex; align-items: center; justify-content: center;
-    font-size: 18px;
-    margin-bottom: 14px;
-    font-weight: 700;
-  }
-  .component .ic.a { background: rgba(59,130,246,0.12); color: var(--blue); }
-  .component .ic.b { background: rgba(245,158,11,0.12); color: var(--amber); }
-  .component .ic.c { background: rgba(16,185,129,0.12); color: var(--emerald); }
-  .component .ic.d { background: rgba(168,85,247,0.12); color: var(--purple); }
-  .component .ic.e { background: rgba(239,68,68,0.12); color: var(--red); }
-  .component h3 {
-    margin: 0 0 4px; font-size: 15px; font-weight: 600;
-  }
-  .component .role {
-    font-size: 11px; color: var(--muted);
-    text-transform: uppercase; letter-spacing: 0.1em;
-    margin-bottom: 10px;
-  }
-  .component p {
-    margin: 0; font-size: 13px; color: var(--muted);
-    line-height: 1.6;
-  }
-  .component .meta {
-    margin-top: 12px;
-    padding-top: 12px;
-    border-top: 1px solid var(--border);
-    font-size: 11px;
-    color: var(--dim);
-  }
-  .component .meta strong { color: var(--muted); }
-
-  /* UAT results */
-  .uat-summary {
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 24px;
-    margin-bottom: 24px;
-  }
-  .uat-summary .score {
-    font-size: 48px;
-    font-weight: 700;
-    color: var(--emerald);
-    line-height: 1;
-  }
-  .uat-summary .total {
-    color: var(--muted); font-size: 14px; margin-left: 6px;
-  }
-  .uat-summary .desc {
-    color: var(--muted); font-size: 13px; margin-top: 8px;
-  }
-  table.uat {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 12px;
-  }
-  table.uat th, table.uat td {
-    padding: 8px 12px;
-    text-align: left;
-    border-bottom: 1px solid var(--border);
-  }
-  table.uat th {
-    background: var(--card-2);
-    color: var(--muted);
-    font-size: 10px;
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
-    font-weight: 600;
-  }
-  table.uat td.pass { color: var(--emerald); }
-  table.uat td.id { color: var(--blue); font-weight: 600; }
-
-  /* Footer */
-  footer {
-    border-top: 1px solid var(--border);
-    padding: 32px 0;
-    color: var(--dim);
-    font-size: 12px;
-    text-align: center;
-  }
-  footer a { color: var(--muted); }
-
-  /* Responsive */
-  @media (max-width: 700px) {
-    .stats { grid-template-columns: repeat(2, 1fr); }
-    nav.top .links { display: none; }
-    .hero { padding: 60px 0 40px; }
-  }
-</style>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;family=Space+Grotesk:wght@400;500;600;700&amp;display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="showcase.css" />
+<script src="rollout-visual.js" defer></script>
 </head>
 <body>
 
-<nav class="top">
+<nav class="top" aria-label="Showcase">
   <div class="row">
     <div class="brand">
-      <span class="dot"></span>
       <span>gitops-progressive-delivery-demo</span>
     </div>
     <div class="links">
@@ -429,43 +24,89 @@
       <a href="#demos">Demos</a>
       <a href="#uat">UAT</a>
       <a href="#quickstart">Quickstart</a>
-      <a href="https://github.com/adventurewave-labs/gitops-progressive-delivery-demo" class="cta">★ Source</a>
+      <a href="https://github.com/adventurewave-labs/gitops-progressive-delivery-demo" class="cta">Source</a>
     </div>
+    <details class="mobile-links">
+      <summary>Menu</summary>
+      <div class="mobile-panel">
+        <a href="#architecture">Architecture</a>
+        <a href="#components">Components</a>
+        <a href="#demos">Demos</a>
+        <a href="#uat">UAT</a>
+        <a href="#quickstart">Quickstart</a>
+        <a href="https://github.com/adventurewave-labs/gitops-progressive-delivery-demo" class="cta">Source</a>
+      </div>
+    </details>
   </div>
 </nav>
 
-<!-- HERO -->
-<header class="hero">
-  <div class="container">
-    <div class="tag">★ RECORDED RUN · REAL KUBERNETES · REAL LLM</div>
-    <h1>
-      GitOps Progressive Delivery,<br />
-      <span class="accent">diagnosed by AI.</span>
-    </h1>
-    <p class="lead">
-      A working, end-to-end demonstration of an Argo CD + Argo Rollouts + Prometheus pipeline.
-      The canary <code>v2.4</code> leaks memory until it either gets OOMKilled or burns its error-rate SLO &mdash; whichever trips first &mdash; and Argo Rollouts aborts the release on its own. A real <strong>GLM-4.5</strong> call writes the root-cause analysis from the analyzer findings. This page is a recording of that pipeline running &mdash; the pipeline itself is not mocked and the abort is not scripted.
-    </p>
-    <div class="badges">
-      <img alt="CI" src="https://github.com/adventurewave-labs/gitops-progressive-delivery-demo/actions/workflows/ci.yml/badge.svg" />
-      <img alt="License" src="https://img.shields.io/badge/license-MIT-blue.svg" />
-      <img alt="LLM" src="https://img.shields.io/badge/LLM-GLM--4.5-purple" />
-      <img alt="Next.js" src="https://img.shields.io/badge/Next.js-16-black" />
-    </div>
-    <div class="cta-row">
-      <a class="primary" href="https://github.com/adventurewave-labs/gitops-progressive-delivery-demo">
-        ▶ Get the code
-      </a>
-      <a class="secondary" href="https://codespaces.new/adventurewave-labs/gitops-progressive-delivery-demo?quickstart=1">
-        ▲ Open in Codespaces
-      </a>
-    </div>
-  </div>
-</header>
+<main>
+  <header class="hero">
+    <div class="container hero-grid">
+      <div class="hero-copy">
+        <h1>GitOps Progressive Delivery,<br /><span class="accent">diagnosed by AI.</span></h1>
+        <p class="lead">
+          A working, end-to-end demonstration of an Argo CD + Argo Rollouts + Prometheus pipeline.
+          The canary <code>v2.4</code> leaks memory until it either gets OOMKilled or burns its error-rate SLO &mdash; whichever trips first &mdash; and Argo Rollouts aborts the release on its own. A real <strong>GLM-4.5</strong> call writes the root-cause analysis from the analyzer findings. This page is a recording of that pipeline running &mdash; the pipeline itself is not mocked and the abort is not scripted.
+        </p>
+        <div class="cta-row">
+          <a class="primary" href="#demos">Watch the recorded run <span aria-hidden="true">↓</span></a>
+          <a class="secondary" href="https://github.com/adventurewave-labs/gitops-progressive-delivery-demo">
+            Get the code
+          </a>
+          <a class="secondary" href="https://codespaces.new/adventurewave-labs/gitops-progressive-delivery-demo?quickstart=1">
+            Open in Codespaces
+          </a>
+        </div>
+      </div>
+      <figure class="trace" aria-labelledby="trace-title">
+        <figcaption class="trace-heading">
+          <div>
+            <h2 id="trace-title">Where the traffic goes</h2>
+            <p>Illustration of the recorded rollout stages</p>
+          </div>
+          <button type="button" data-rollout-play hidden>Play sequence</button>
+        </figcaption>
 
-<div class="container">
+        <div class="trace-graph" data-rollout-graph>
+          <canvas aria-hidden="true"></canvas>
+          <span class="trace-entry" aria-hidden="true">Traffic</span>
+          <div class="trace-target stable">
+            <span>Stable <code>v2.3</code></span>
+            <strong data-stable-share>80%</strong>
+          </div>
+          <div class="trace-target canary">
+            <span>Canary <code>v2.4</code></span>
+            <strong data-canary-share>20%</strong>
+          </div>
+        </div>
 
-  <!-- STATS -->
+        <div class="trace-readout">
+          <div class="trace-meter" aria-hidden="true">
+            <span class="traffic-stable"></span><span class="traffic-canary"></span>
+          </div>
+          <p data-rollout-event aria-live="polite">Argo Rollouts routes 20% of traffic to the canary.</p>
+        </div>
+
+        <div class="trace-stages" role="group" aria-label="Rollout stages" hidden>
+          <button type="button" data-rollout-stage="0" aria-pressed="true">20% canary</button>
+          <button type="button" data-rollout-stage="1" aria-pressed="false">50% canary</button>
+          <button type="button" data-rollout-stage="2" aria-pressed="false">SLO breach</button>
+          <button type="button" data-rollout-stage="3" aria-pressed="false">Rollback</button>
+        </div>
+      </figure>
+      <div class="hero-meta">
+        <p>Recorded run · Real Kubernetes · Real LLM</p>
+        <div class="badges">
+          <img alt="CI" src="https://github.com/adventurewave-labs/gitops-progressive-delivery-demo/actions/workflows/ci.yml/badge.svg" />
+          <img alt="License" src="https://img.shields.io/badge/license-MIT-blue.svg" />
+          <img alt="LLM" src="https://img.shields.io/badge/LLM-GLM--4.5-purple" />
+          <img alt="Next.js" src="https://img.shields.io/badge/Next.js-16-black" />
+        </div>
+      </div>
+    </div>
+  </header>
+  <div class="container main-content">
   <div class="stats">
     <div class="stat"><div class="num">5</div><div class="lbl">Real backend endpoints</div></div>
     <div class="stat"><div class="num">7</div><div class="lbl">Rule-based analyzers</div></div>
@@ -473,42 +114,54 @@
     <div class="stat"><div class="num">GLM-4.5</div><div class="lbl">Real LLM diagnosis</div></div>
   </div>
 
-  <!-- 30-SECOND DEMO -->
+  <!-- Recorded evidence -->
   <section id="demos">
     <h2><span class="num">01</span>Recorded run</h2>
     <p class="subtitle">Three clips from one cluster: Argo CD syncs → Argo Rollouts shifts canary traffic → Prometheus trips the error-rate SLO → the analyzers run → the AnalysisRun fails → Argo Rollouts aborts and reverts.</p>
 
-    <div class="demo">
-      <div class="head">
-        <div class="title">Full pipeline walkthrough (70s)</div>
-        <div class="tag live">RECORDED FROM LIVE APP</div>
-      </div>
-      <img class="gif" src="demo-1-pipeline.gif" alt="Pipeline walkthrough" />
-      <div class="caption">
+    <div class="demo-grid">
+      <article class="demo demo-featured">
+        <div class="demo-info">
+          <p class="tag live">RECORDED FROM LIVE APP</p>
+          <h3 id="recording-1">Full pipeline walkthrough (70s)</h3>
+          <p class="caption">
         <code>cycle.sh</code> repeats the loop; a cycle runs roughly 2-5 minutes depending on how fast the canary breaches. Every value on screen &mdash; traffic split, SLO badge, pod phase, analyzer findings &mdash; comes from a real HTTP call to a real backend endpoint reading the cluster. No client-side state machine hiding the work.
-      </div>
-    </div>
-
-    <div class="demo">
-      <div class="head">
-        <div class="title">Analyzer terminal (45s)</div>
-        <div class="tag llm">LLM CALL NOT CONFIGURED</div>
-      </div>
-      <img class="gif" src="demo-2-diagnosis.gif" alt="Analyzer terminal stream" />
-      <div class="caption">
+          </p>
+          <a class="original-recording" href="demo-1-pipeline.gif" aria-label="Open original GIF: Pipeline walkthrough">Open original GIF</a>
+        </div>
+        <video controls playsinline preload="none" poster="demo-1-pipeline.webp" aria-labelledby="recording-1">
+          <source src="demo-1-pipeline.mp4" type="video/mp4" />
+          <a href="demo-1-pipeline.gif"><img src="demo-1-pipeline.webp" alt="Pipeline walkthrough" /></a>
+        </video>
+      </article>
+      <article class="demo">
+        <div class="demo-info">
+          <p class="tag llm">LLM CALL NOT CONFIGURED</p>
+          <h3 id="recording-2">Analyzer terminal (45s)</h3>
+          <p class="caption">
         The terminal calls <code>GET /api/analyze</code> &mdash; seven analyzers over live cluster state &mdash; and routes the finding to <code>POST /api/explain</code>, which makes a real GLM-4.5 call via <code>z-ai-web-dev-sdk</code>. <strong>In this recording that call fails</strong>: the box had no <code>ZAI_API_KEY</code>, so the route answers 503 and the terminal prints the error instead of a diagnosis. Everything above that line is live cluster data. Set the key and the structured response renders in the same panel.
-      </div>
-    </div>
-
-    <div class="demo">
-      <div class="head">
-        <div class="title">Rollout abort + traffic revert (24s)</div>
-        <div class="tag live">ARGO ROLLOUTS</div>
-      </div>
-      <img class="gif" src="demo-3-rollback.gif" alt="Rollback transition" />
-      <div class="caption">
+          </p>
+          <a class="original-recording" href="demo-2-diagnosis.gif" aria-label="Open original GIF: Analyzer terminal stream">Open original GIF</a>
+        </div>
+        <video controls playsinline preload="none" poster="demo-2-diagnosis.webp" aria-labelledby="recording-2">
+          <source src="demo-2-diagnosis.mp4" type="video/mp4" />
+          <a href="demo-2-diagnosis.gif"><img src="demo-2-diagnosis.webp" alt="Analyzer terminal stream" /></a>
+        </video>
+      </article>
+      <article class="demo">
+        <div class="demo-info">
+          <p class="tag live">ARGO ROLLOUTS</p>
+          <h3 id="recording-3">Rollout abort + traffic revert (24s)</h3>
+          <p class="caption">
         The abort is Argo Rollouts&rsquo; own decision, not the LLM&rsquo;s: the <code>prometheus-slo</code> AnalysisRun fails, the Rollout goes <code>Degraded</code>, and the controller shifts traffic back to the stable ReplicaSet on its own. The GLM-4.5 call explains what happened; it does not trigger it. In the clip the canary image reverts to <code>v2.3</code> and Argo CD re-syncs.
-      </div>
+          </p>
+          <a class="original-recording" href="demo-3-rollback.gif" aria-label="Open original GIF: Rollback transition">Open original GIF</a>
+        </div>
+        <video controls playsinline preload="none" poster="demo-3-rollback.webp" aria-labelledby="recording-3">
+          <source src="demo-3-rollback.mp4" type="video/mp4" />
+          <a href="demo-3-rollback.gif"><img src="demo-3-rollback.webp" alt="Rollback transition" /></a>
+        </video>
+      </article>
     </div>
   </section>
 
@@ -517,12 +170,11 @@
     <h2><span class="num">02</span>Real cluster analyzer output</h2>
     <p class="subtitle">The response shape from <code>GET /api/analyze</code>, with one real finding. Rule-based analyzers modelled on the k8sgpt approach — no LLM involved at this stage. Findings come from live cluster state.</p>
 
-    <div class="term">
+    <div class="term" role="region" aria-label="Cluster analyzer output">
       <div class="head">
-        <div class="dots"><span class="r"></span><span class="y"></span><span class="g"></span></div>
         <span>analyzer &mdash; payment-prod &mdash; 7 analyzers</span>
       </div>
-<pre><span class="prompt">$</span> <span class="cmd">curl -s localhost:3000/api/analyze | python3 -m json.tool</span>
+<pre tabindex="0"><span class="prompt">$</span> <span class="cmd">curl -s localhost:3000/api/analyze | python3 -m json.tool</span>
 <span class="dim">analyzers: pod, deployment, service, rollout, pvc, node, log
 source: live cluster via KUBECONFIG - findings depend on what the cluster
 is doing when you call it, so run scripts/capture-assets.sh for your own.</span>
@@ -559,7 +211,7 @@ is doing when you call it, so run scripts/capture-assets.sh for your own.</span>
         <span class="ts">model=glm-4.5</span>
       </div>
 
-      <h4>🔥 Root Cause</h4>
+      <h4>Root Cause</h4>
       <p>The payments-api-canary v2.4 pods are being terminated due to memory exhaustion, causing the canary deployment to fail SLO checks.</p>
 
       <h4>Evidence</h4>
@@ -590,12 +242,11 @@ is doing when you call it, so run scripts/capture-assets.sh for your own.</span>
     <h2><span class="num">04</span>Architecture</h2>
     <p class="subtitle">Five real backend endpoints, every one replaceable. The UI just renders what they return.</p>
 
-    <div class="term">
+    <div class="term" role="region" aria-label="Architecture request flow">
       <div class="head">
-        <div class="dots"><span class="r"></span><span class="y"></span><span class="g"></span></div>
         <span>request flow — single page load</span>
       </div>
-<pre>┌──────────────────────────────────────────────────────────────────────────────┐
+<pre tabindex="0">┌──────────────────────────────────────────────────────────────────────────────┐
 │  Browser  (Next.js page.tsx, polls every 1s)                                  │
 │     │                                                                         │
 │     ▼  fetch("/api/cluster-state")                                            │
@@ -710,6 +361,7 @@ is doing when you call it, so run scripts/capture-assets.sh for your own.</span>
         <div class="desc" id="uat-generated"></div>
       </div>
 
+      <div class="uat-scroll" tabindex="0" role="region" aria-label="Verification results">
       <table class="uat">
         <thead>
           <tr><th>ID</th><th>Layer</th><th>Check</th><th>Status</th><th>Observed</th></tr>
@@ -718,6 +370,7 @@ is doing when you call it, so run scripts/capture-assets.sh for your own.</span>
           <tr><td colspan="5">No run recorded yet &mdash; run <code>bash scripts/uat-test.sh</code>.</td></tr>
         </tbody>
       </table>
+      </div>
 
       <script>
         (async () => {
@@ -780,7 +433,8 @@ is doing when you call it, so run scripts/capture-assets.sh for your own.</span>
       </div>
     </section>
 
-</div>
+  </div>
+</main>
 
 <footer>
   <div class="container">
